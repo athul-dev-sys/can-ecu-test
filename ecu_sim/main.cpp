@@ -344,10 +344,10 @@ int main(int argc, char** argv) {
         std::copy(options.interface.begin(), options.interface.end(), interface.ifr_name);
         require(ioctl(socket_fd, SIOCGIFINDEX, &interface) == 0, "Find CAN interface");
 
-        // Include format flags in the filter so remote/extended frames cannot look like requests.
+        // Match standard data frames only (CAN_ERR_FLAG in can_mask routes to RX_ERR in SocketCAN).
         can_filter filter{};
         filter.can_id = request_id;
-        filter.can_mask = CAN_SFF_MASK | CAN_EFF_FLAG | CAN_RTR_FLAG | CAN_ERR_FLAG;
+        filter.can_mask = CAN_SFF_MASK | CAN_EFF_FLAG | CAN_RTR_FLAG;
         require(setsockopt(socket_fd, SOL_CAN_RAW, CAN_RAW_FILTER, &filter, sizeof(filter)) == 0,
                 "Set CAN request filter");
 
