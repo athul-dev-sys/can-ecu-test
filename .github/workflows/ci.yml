@@ -16,7 +16,8 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ cmake "linux-modules-extra-$(uname -r)" can-utils iproute2 kmod
+          sudo apt-get install -y g++ cmake can-utils iproute2 kmod
+          sudo apt-get install -y "linux-modules-extra-$(uname -r)" || sudo apt-get install -y linux-modules-extra-azure || true
           python -m pip install -r requirements.txt
       - name: Setup vcan0
         run: |
