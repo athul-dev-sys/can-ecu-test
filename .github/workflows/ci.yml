@@ -16,27 +16,56 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ cmake iproute2 kmod
+          sudo apt-get install -y g++ cmake "linux-modules-extra-$(uname -r)" can-utils iproute2 kmod
           python -m pip install -r requirements.txt
+      - name: Setup vcan0
+        run: |
+          sudo modprobe vcan
+          sudo bash scripts/setup_vcan.sh vcan0
       - name: Build ECU
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
           cmake --build build --parallel 2
-      - name: Select CAN backend
-        run: |
-          if sudo bash scripts/setup_vcan.sh; then
-            echo 'ECU_TEST_BACKEND=socketcan' >> "$GITHUB_ENV"
-            echo 'Using vcan0: real C++ integration and Python tests.' >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo 'ECU_TEST_BACKEND=virtual' >> "$GITHUB_ENV"
-            echo 'vcan unavailable: Python-only virtual-bus tests; C++ integration is skipped.' >> "$GITHUB_STEP_SUMMARY"
-          fi
       - name: Run tests
         run: |
           mkdir -p reports
-          python -m pytest -v --backend "$ECU_TEST_BACKEND" \
+          set -o pipefail
+          set +e
+          python -m pytest -v --backend socketcan --channel vcan0 \
             --html=reports/report.html --self-contained-html \
-            --junitxml=reports/junit.xml
+            --junitxml=reports/junit.xml | tee reports/pytest.log
+          pytest_rc=$?
+          set -e
+          summary_line="$(grep -E '^=+ .* =+$' reports/pytest.log | tail -n 1 || tail -n 1 reports/pytest.log)"
+          echo "PYTEST_SUMMARY: ${summary_line}"
+          echo "PYTEST_SUMMARY: ${summary_line}" >> "$GITHUB_STEP_SUMMARY"
+          python - <<'EOF'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          tree = ET.parse("reports/junit.xml")
+          suite = tree.find(".//testsuite")
+          tests = int(suite.attrib["tests"])
+          failures = int(suite.attrib["failures"])
+          errors = int(suite.attrib["errors"])
+          skipped = int(suite.attrib["skipped"])
+          passed = tests - failures - errors - skipped
+          print(f"JUNIT_COUNTS: total={tests} passed={passed} failed={failures + errors} skipped={skipped}")
+
+          ecu_skipped = [
+              f"{tc.attrib.get('classname')}::{tc.attrib.get('name')}"
+              for tc in suite.findall("testcase")
+              if tc.find("skipped") is not None
+              and "test_ecu_" in tc.attrib.get("classname", "")
+          ]
+          if ecu_skipped:
+              print("ERROR: ECU tests were skipped:", ", ".join(ecu_skipped), file=sys.stderr)
+              sys.exit(1)
+          if skipped > 0:
+              print(f"ERROR: {skipped} test(s) were skipped under socketcan backend", file=sys.stderr)
+              sys.exit(1)
+          EOF
+          exit "$pytest_rc"
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4

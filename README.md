@@ -67,24 +67,32 @@ Install Python dependencies:
 python -m pip install -r requirements.txt
 ```
 
-### Full Integration Suite (Linux with `vcan`)
+### What Runs on Each Platform
+
+- **Windows (or Linux without `vcan`)**: 24 Python-only tests run (`test_client.py` + `test_dbc.py`); all 46 `ecu` integration tests are skipped.
+- **Linux with `vcan` (`vcan0`)**: all 70 tests run (24 Python-only + 46 C++ SocketCAN integration tests).
+
+### Linux with `vcan0` (All 70 Tests)
 
 ```bash
+sudo modprobe vcan
 sudo bash scripts/setup_vcan.sh vcan0
 python -m pytest -v --backend socketcan --channel vcan0
 ```
 
-### Python-Only Suite (Windows or Linux without `vcan`)
+### Windows / No-`vcan` (24 Python-Only Tests)
 
 ```bash
+python -m pytest -v
 python -m pytest -v --backend virtual
+python -m pytest -v -m python_only
 ```
 
-Useful options and markers:
+### Options and Markers
 
 - `--backend {auto,socketcan,virtual}` (or `ECU_TEST_BACKEND` env var)
 - `--channel <iface>` (default: `vcan0`)
-- `--dbc <path>` (default: sole `dbc/*.dbc`)
-- Markers (`-m`): `diag`, `cyclic`, `fault`, `ecu`, `python_only`
+- `--dbc=<path>` (or pass `tests` before `--dbc <path>`, e.g. `python -m pytest -v tests --dbc dbc/ecu.dbc`)
+- Markers (`-m`): `diag` (58), `cyclic` (8), `fault` (4), `ecu` (46), `python_only` (24)
 
-> **Note:** On Windows or WSL2 kernels built without `CONFIG_CAN_VCAN`, `vcan0` is unavailable. In `--backend auto` (default) or `--backend virtual`, `python_only` client and DBC tests run while `ecu` integration tests are explicitly skipped.
+> **Note:** On Windows or WSL2 kernels built without `CONFIG_CAN_VCAN`, `vcan0` is unavailable. In `--backend auto` (default) or `--backend virtual`, the 24 `python_only` tests run and the 46 `ecu` integration tests are skipped.

@@ -319,12 +319,18 @@ void run(int socket_fd, const Options& options) {
     }
 }
 
+void print_usage() {
+    std::cout << "ecu_sim [--interface vcan0] [--dtc]\n"
+                 "        [--fault none|drop|delay|malformed] [--delay-ms 250]\n"
+                 "        [--session-timeout-ms 1000]\n";
+}
+
 int main(int argc, char** argv) {
-    if (argc == 2 && std::string(argv[1]) == "--help") {
-        std::cout << "ecu_sim [--interface vcan0] [--dtc]\n"
-                     "        [--fault none|drop|delay|malformed] [--delay-ms 250]\n"
-                     "        [--session-timeout-ms 1000]\n";
-        return 0;
+    for (int index = 1; index < argc; ++index) {
+        if (std::string(argv[index]) == "--help") {
+            print_usage();
+            return 0;
+        }
     }
     int socket_fd = -1;
     try {
